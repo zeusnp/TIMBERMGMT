@@ -1,0 +1,6 @@
+{
+  "name": "Wood Carrying Vehicle Management System",
+  "description": "Professional web-based logistics, tracking, and measurement management system for wood carrying vehicles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
