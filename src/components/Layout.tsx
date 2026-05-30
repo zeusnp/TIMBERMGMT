@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { User, UserRole, SystemNotification } from '../types';
 import { 
   Truck, Ruler, Users, FileBarChart, Settings, LogOut, 
-  Bell, Lock, Shield, Menu, X, Landmark, Activity, Clock, RefreshCw, Sun, Moon
+  Bell, Lock, Menu, X, Landmark, Activity, Clock, RefreshCw, Sun, Moon, KeyRound, ShieldAlert
 } from 'lucide-react';
 
 interface LayoutProps {
@@ -23,6 +23,7 @@ interface LayoutProps {
   children: React.ReactNode;
   darkMode: boolean;
   setDarkMode: (dark: boolean) => void;
+  onUpdateSelfPassword?: (newPassword: string) => void;
 }
 
 export default function Layout({
@@ -37,7 +38,8 @@ export default function Layout({
   setActiveTab,
   children,
   darkMode,
-  setDarkMode
+  setDarkMode,
+  onUpdateSelfPassword
 }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNotificationMenu, setShowNotificationMenu] = useState(false);
@@ -46,6 +48,14 @@ export default function Layout({
   const [lockCode, setLockCode] = useState('');
   const [lockError, setLockError] = useState(false);
   const [inactivityTimer, setInactivityTimer] = useState(300); // 5 minutes (300s) default countdown
+
+  // Change Password Modal state variables
+  const [showPwdModal, setShowPwdModal] = useState(false);
+  const [oldPwd, setOldPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmNewPwd, setConfirmNewPwd] = useState('');
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [pwdSuccess, setPwdSuccess] = useState<string | null>(null);
   
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -224,24 +234,6 @@ export default function Layout({
 
         {/* Sidebar Footer Operations */}
         <div className="p-4 border-t border-slate-800/80 space-y-2">
-          {/* Quick RBAC Role switcher for demo/testing */}
-          <div className="bg-slate-850/20 border border-slate-800 p-2.5 rounded-lg">
-            <div className="flex justify-between items-center mb-1.5">
-              <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Simulator Switch</span>
-              <Shield className="h-3 w-3 text-amber-500" />
-            </div>
-            <select
-              value={currentUser.role}
-              onChange={(e) => onSwitchRole(e.target.value as UserRole)}
-              className="w-full py-1 px-2 bg-slate-800 border border-slate-700 text-white font-mono text-[10px] rounded focus:outline-none"
-            >
-              <option value="Super Admin">🔑 Super Admin</option>
-              <option value="Admin">⚡ Admin</option>
-              <option value="Operator">👷 Gate Operator</option>
-              <option value="Measurement Staff">📏 Yard Scaler</option>
-              <option value="Viewer/Accountant">📈 Accountant</option>
-            </select>
-          </div>
 
           <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono px-1">
             <span>Inactivity Lock:</span>
@@ -417,6 +409,22 @@ export default function Layout({
                   </div>
 
                   <button
+                    onClick={() => {
+                      setShowPwdModal(true);
+                      setShowProfileMenu(false);
+                      setOldPwd('');
+                      setNewPwd('');
+                      setConfirmNewPwd('');
+                      setPwdError(null);
+                      setPwdSuccess(null);
+                    }}
+                    className="w-full text-left px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-semibold border-b border-slate-100 dark:border-slate-800"
+                  >
+                    <KeyRound className="h-4 w-4 text-indigo-500 shrink-0" />
+                    <span>Change My Password</span>
+                  </button>
+
+                  <button
                     onClick={onLogout}
                     className="w-full text-left px-4 py-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-955/10 flex items-center gap-2 font-semibold"
                   >
@@ -493,6 +501,160 @@ export default function Layout({
                 <span>Disconnect Terminal</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🔐 Custom Password Change Modal Dialog */}
+      {showPwdModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+          <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border ${
+            darkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+          }`}>
+            <div className="flex items-start gap-3.5 mb-4">
+              <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/10 shrink-0">
+                <KeyRound className="h-5.5 w-5.5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black uppercase tracking-wider text-slate-850 dark:text-slate-100 flex items-center gap-2">
+                  Update System Password
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Modify your security access credentials for @{currentUser.username}.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              setPwdError(null);
+              setPwdSuccess(null);
+
+              const mockPasswordMap: Record<string, string> = {
+                'superadmin': 'password123',
+                'admin': 'admin123',
+                'operator': 'operator123',
+                'staff1': 'staff123',
+                'accountant': 'accountant123'
+              };
+
+              const currentCorrectPw = currentUser.password || mockPasswordMap[currentUser.username] || 'password123';
+
+              if (oldPwd !== currentCorrectPw) {
+                setPwdError('The current password you entered is incorrect.');
+                return;
+              }
+
+              if (newPwd.length < 5) {
+                setPwdError('Your new secure password must be at least 5 characters long.');
+                return;
+              }
+
+              if (newPwd === currentCorrectPw) {
+                setPwdError('The new password cannot be identical to your current password.');
+                return;
+              }
+
+              if (newPwd !== confirmNewPwd) {
+                setPwdError('The new password and confirmation entry do not match.');
+                return;
+              }
+
+              if (onUpdateSelfPassword) {
+                onUpdateSelfPassword(newPwd);
+                setPwdSuccess('Your password has been successfully updated!');
+                setOldPwd('');
+                setNewPwd('');
+                setConfirmNewPwd('');
+                setTimeout(() => {
+                  setShowPwdModal(false);
+                  setPwdSuccess(null);
+                }, 3000);
+              }
+            }} className="space-y-4">
+              
+              {pwdError && (
+                <div className="p-3 bg-rose-50 dark:bg-rose-955/20 border border-rose-500/20 text-rose-650 dark:text-rose-400 text-xs font-semibold rounded-lg flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-rose-500" />
+                  <span>{pwdError}</span>
+                </div>
+              )}
+
+              {pwdSuccess && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-955/20 border border-emerald-500/20 text-emerald-650 dark:text-emerald-400 text-xs font-semibold rounded-lg">
+                  {pwdSuccess}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Current Password</label>
+                <input
+                  type="password"
+                  required
+                  value={oldPwd}
+                  onChange={(e) => setOldPwd(e.target.value)}
+                  placeholder="Enter current password"
+                  className={`w-full text-xs p-2.5 rounded-lg border transition ${
+                    darkMode 
+                      ? 'bg-slate-850 border-slate-800 text-white focus:border-indigo-500' 
+                      : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500'
+                  } focus:outline-none focus:ring-1 focus:ring-indigo-500`}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">New Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={newPwd}
+                    onChange={(e) => setNewPwd(e.target.value)}
+                    placeholder="New password (min 5 chars)"
+                    className={`w-full text-xs p-2.5 rounded-lg border transition ${
+                      darkMode 
+                        ? 'bg-slate-850 border-slate-800 text-white focus:border-indigo-500' 
+                        : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500'
+                    } focus:outline-none focus:ring-1 focus:ring-indigo-500`}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Confirm Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={confirmNewPwd}
+                    onChange={(e) => setConfirmNewPwd(e.target.value)}
+                    placeholder="Confirm new password"
+                    className={`w-full text-xs p-2.5 rounded-lg border transition ${
+                      darkMode 
+                        ? 'bg-slate-850 border-slate-805 text-white focus:border-indigo-500' 
+                        : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500'
+                    } focus:outline-none focus:ring-1 focus:ring-indigo-500`}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-850 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowPwdModal(false)}
+                  className={`px-4 py-2 text-xs font-bold rounded-lg border transition ${
+                    darkMode 
+                      ? 'bg-slate-850 border-slate-800 hover:bg-slate-800 text-slate-300' 
+                      : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg transition"
+                >
+                  Save New Password
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

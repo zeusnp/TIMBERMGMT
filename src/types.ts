@@ -13,6 +13,7 @@ export interface User {
   active: boolean;
   createdAt: string;
   lastLogin?: string;
+  password?: string;
 }
 
 export type VehicleType = '18ft' | '20ft' | '22ft' | '24ft' | 'Tractor' | 'Others';

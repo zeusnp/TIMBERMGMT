@@ -567,13 +567,38 @@ export default function App() {
     const target = systState.users.find(u => u.id === id);
     if (!target) return;
 
-    let nextState = appendActivityLog(
-      systState,
+    const nextUsersList = systState.users.map(u => u.id === id ? { ...u, password: 'password123' } : u);
+
+    let nextState = { ...systState, users: nextUsersList };
+    nextState = appendActivityLog(
+      nextState,
       currentUser.id,
       currentUser.username,
       currentUser.role,
       'Reset Password',
       `Initiated security password override for supervisor @${target.username}.`
+    );
+
+    updateSystemStateValue(nextState);
+  };
+
+  const handleUpdateSelfPassword = (newPassword: string) => {
+    if (!currentUser) return;
+
+    const nextUsersList = systState.users.map(u => u.id === currentUser.id ? { ...u, password: newPassword } : u);
+
+    const modifiedUser: User = { ...currentUser, password: newPassword };
+    setCurrentUser(modifiedUser);
+    localStorage.setItem('WOOD_SYSTEM_CURRENT_USER', JSON.stringify(modifiedUser));
+
+    let nextState = { ...systState, users: nextUsersList };
+    nextState = appendActivityLog(
+      nextState,
+      currentUser.id,
+      currentUser.username,
+      currentUser.role,
+      'Settings Change',
+      `User @${currentUser.username} updated their system password.`
     );
 
     updateSystemStateValue(nextState);
@@ -673,6 +698,7 @@ export default function App() {
           setActiveTab={setActiveTab}
           darkMode={darkMode}
           setDarkMode={setDarkMode}
+          onUpdateSelfPassword={handleUpdateSelfPassword}
         >
           {activeTab === 'dashboard' && (
             <Dashboard

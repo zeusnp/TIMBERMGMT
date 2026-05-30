@@ -23,13 +23,6 @@ export default function LoginPage({ users, onLoginSuccess, companyName }: LoginP
   const [securityAnswer, setSecurityAnswer] = useState('');
   const [securitySuccess, setSecuritySuccess] = useState<string | null>(null);
 
-  // Auto-fill username/password when clicking on quick-select credentials for testing convenience
-  const handleQuickSelect = (uName: string, pass: string) => {
-    setUsername(uName);
-    setPassword(pass);
-    setError(null);
-  };
-
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
@@ -38,16 +31,6 @@ export default function LoginPage({ users, onLoginSuccess, companyName }: LoginP
     }
 
     const matchedUser = users.find(u => u.username.toLowerCase() === username.trim().toLowerCase());
-
-    if (!matchedUser) {
-      setError('Invalid username.');
-      return;
-    }
-
-    if (!matchedUser.active) {
-      setError('This account has been deactivated. Please contact Super Admin.');
-      return;
-    }
 
     // In a real database, we would do a SHA-256 / bcrypt hash check.
     // For our client-side system, we will check standard credential maps:
@@ -59,10 +42,17 @@ export default function LoginPage({ users, onLoginSuccess, companyName }: LoginP
       'accountant': 'accountant123'
     };
 
-    const correctPassword = mockPasswordMap[matchedUser.username] || 'password123';
+    const correctPassword = matchedUser 
+      ? (matchedUser.password || mockPasswordMap[matchedUser.username] || 'password123') 
+      : '';
 
-    if (password !== correctPassword) {
-      setError('Incorrect password. Try password123 or role-specific passwords.');
+    if (!matchedUser || password !== correctPassword) {
+      setError('Invalid username or password. Please check your credentials.');
+      return;
+    }
+
+    if (!matchedUser.active) {
+      setError('This account has been deactivated. Please contact Super Admin.');
       return;
     }
 
@@ -79,15 +69,15 @@ export default function LoginPage({ users, onLoginSuccess, companyName }: LoginP
     
     const matchedUser = users.find(u => u.username.toLowerCase() === username.trim().toLowerCase());
     if (!matchedUser) {
-      setError('Username not found in system databases.');
+      setError('Incorrect username or security answer.');
       return;
     }
 
     if (securityAnswer.trim().toLowerCase() === 'yamunanagar') {
-      setSecuritySuccess(`Identity confirmed for ${matchedUser.fullName}. Your temporary password is: password123`);
+      setSecuritySuccess(`Identity verified. Please use your standard administrative password or contact your local system administrator to request a credential override.`);
       setError(null);
     } else {
-      setError('Incorrect security question answer. (Hint: Answer is "yamunanagar" or the standard mill hometown)');
+      setError('Incorrect username or security answer.');
     }
   };
 
@@ -265,48 +255,6 @@ export default function LoginPage({ users, onLoginSuccess, companyName }: LoginP
               </div>
             </form>
           )}
-
-          {/* Quick-select profiles for developers/inspectors */}
-          <div className="mt-8 pt-6 border-t border-slate-100">
-            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-              <AlertCircle className="h-3 w-3" />
-              System Demo Logins (Click to autofill)
-            </h4>
-            <div className="grid grid-cols-2 gap-2 text-left">
-              <button
-                type="button"
-                onClick={() => handleQuickSelect('superadmin', 'password123')}
-                className="p-2 border border-slate-100 hover:border-slate-300 hover:bg-slate-55 rounded text-left transition text-xs flex flex-col group bg-slate-50"
-              >
-                <span className="font-semibold text-slate-800 group-hover:text-blue-700 truncate">Super Admin</span>
-                <span className="text-[10px] text-slate-400 font-mono">superadmin / pw123</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickSelect('admin', 'admin123')}
-                className="p-2 border border-slate-100 hover:border-slate-300 hover:bg-slate-55 rounded text-left transition text-xs flex flex-col group bg-slate-50"
-              >
-                <span className="font-semibold text-slate-800 group-hover:text-blue-700 truncate">Admin Manager</span>
-                <span className="text-[10px] text-slate-400 font-mono">admin / admin123</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickSelect('operator', 'operator123')}
-                className="p-2 border border-slate-100 hover:border-slate-300 hover:bg-slate-55 rounded text-left transition text-xs flex flex-col group bg-slate-50"
-              >
-                <span className="font-semibold text-slate-800 group-hover:text-blue-700 truncate">Gate Operator</span>
-                <span className="text-[10px] text-slate-400 font-mono">operator / op123</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickSelect('staff1', 'staff123')}
-                className="p-2 border border-slate-105 hover:border-slate-300 hover:bg-slate-55 rounded text-left transition text-xs flex flex-col group bg-slate-50"
-              >
-                <span className="font-semibold text-slate-800 group-hover:text-blue-700 truncate">Scaling Staff</span>
-                <span className="text-[10px] text-slate-400 font-mono">staff1 / staff123</span>
-              </button>
-            </div>
-          </div>
 
         </div>
 
